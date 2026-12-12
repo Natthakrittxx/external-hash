@@ -2,3 +2,4 @@ createHash
 queryHash
 data/
 github-version/
+gendata.py
