@@ -42,18 +42,25 @@ Example:
 - **Collision handling:** each bucket is a contiguous chain. Keys that share a bucket (or even a full 64-bit hash) sit next to each other, and `queryHash` compares the full key bytes, so a collision cannot return the wrong value. While building, the in-memory table probes linearly and compares the full hash, then the length, then the key bytes.
 - **Duplicates:** inputs are read in order with one thread, so the latest record for a key always replaces the earlier one, both in the partition files and in the dedupe table. Last occurrence wins.
 - **Memory bound:** `createHash` makes two passes:
-  1. Pass 1 streams every input through an 8 MB read buffer and appends each line to one of `P` temporary partition files, chosen by the top hash bits. `P` is a power of two sized so each partition gets about 32 MB of input; there are at most 4096. The partition write buffers total about 64 MB.
-  2. Pass 2 loads one partition at a time into a hash table (8 B per slot) and a record arena, removes duplicate keys, counting-sorts the records by bucket, and appends them to `hash.dat`/`hash.idx`. Because partitions are a prefix of the bucket id, both files are written sequentially.
-  - Peak RSS is about 150 MB at any input size. The arena has a hard limit of 256 MB per partition; only extremely skewed distinct data would reach it.
+  1. Pass 1 streams every input through an 8 MB read buffer and appends each line to one of `P` temporary partition files, chosen by the top hash bits. `P` is a power of two sized so each partition gets about 8 MB of input; there are at most 4096. The partition write buffers total about 64 MB.
+  2. Pass 2 runs up to 4 worker threads. Each takes the next partition, loads it into its own hash table (8 B per slot) and record arena, removes duplicate keys, and counting-sorts the records by bucket. Workers then append to `hash.dat`/`hash.idx` strictly in partition order, so both files are still written sequentially. Because partitions are a prefix of the bucket id, partition order is bucket order.
+  - Peak RSS is about 165 MB at any input size. The arenas share a hard limit of 256 MB (64 MB per worker); only extremely skewed distinct data would reach it.
   - The index is written to `*.tmp` and then `rename`d into place. Only `hash.idx`, `hash.dat` and its own temp dir are touched.
 - **Output:** a present key prints its value. An absent key prints `NA`. Both exit 0. Errors go to stderr with exit code 1 (2 for usage errors). Lines without a TAB are skipped, with a warning on stderr.
 
-Measured (Apple Silicon, 1.8 GB / 40M records): build 7.3 s at 151 MB peak RSS; query < 10 ms at 1.4 MB RSS.
+Measured (Apple Silicon, 1.8 GB / 40M records): build 5.0 s at 165 MB peak RSS; query < 10 ms at 1.4 MB RSS.
 
 ## Test
 
 ```sh
 make test
+```
+
+Large realistic data (emails, URLs, hex ids, Thai keys, phones, long paths; 15% duplicate keys; edge-case file) with an answer key:
+
+```sh
+python3 gendata.py --size 12G --files 12 -o data   # ~80 s, writes data/*.txt + data/probes.tsv
+sh bench.sh data                                    # build time, peak RSS, checks every probe
 ```
 
 See `REQUIREMENTS.md` for the full spec.
