@@ -10,8 +10,9 @@ printf 'apple\t99\nbanana\t180\nno tab here\norange\t45\napple\t100' > "$T/c.txt
 
 fails=0
 check() {
-    got=$(./queryHash -i "$1" "$2")
-    [ "$got" = "$3" ] || { echo "FAIL $2: got '$got' want '$3'"; fails=$((fails + 1)); }
+    got=$(./queryHash -o "$1" "$2")
+    if [ "$3" = NA ]; then want=0; else want=$(printf '1\n%s' "$3"); fi   # spec: "0" / "1\nValue"
+    [ "$got" = "$want" ] || { echo "FAIL $2: got '$got' want '$want'"; fails=$((fails + 1)); }
 }
 
 ./createHash -o "$T/idx" "$T/a.txt" "$T/b.txt" "$T/c.txt"
@@ -39,7 +40,7 @@ check "$T/small" key1 NA
 [ -f "$T/small/keep.me" ] || { echo "FAIL unrelated file deleted"; fails=$((fails + 1)); }
 
 # errors: nonzero exit, nothing on stdout
-for cmd in "./createHash -o $T/e $T/nope.txt" "./queryHash -i $T/nope k" "./queryHash" "./createHash"; do
+for cmd in "./createHash -o $T/e $T/nope.txt" "./queryHash -o $T/nope k" "./queryHash" "./createHash"; do
     if out=$($cmd 2>/dev/null) || [ -n "$out" ]; then echo "FAIL expected error: $cmd"; fails=$((fails + 1)); fi
 done
 

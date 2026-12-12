@@ -186,9 +186,7 @@ static void to_part(Ctx *c, const char *k, size_t kl, const char *v, size_t vl)
     uint64_t h = hash64(k, kl);
     unsigned p = pbits ? (unsigned)(h >> (64 - pbits)) : 0;
     Writer *w = &parts[p];
-    wput(w, k, kl);
-    wput(w, "\t", 1);
-    wput(w, v, vl);
+    wput(w, k, (size_t)(v - k) + vl);           /* key, TAB, value are contiguous in the read buffer */
     wput(w, "\n", 1);
     pcount[p]++;
 }

@@ -8,7 +8,6 @@
 #define IDX_NAME  "hash.idx"
 #define DAT_NAME  "hash.dat"
 #define MAGIC     "EXTHASH1"
-#define NOT_FOUND "NA"
 
 /* hash.idx = header + (2^bits + 1) uint64 offsets into hash.dat */
 struct idx_header {

@@ -1,5 +1,7 @@
 /*
- * queryHash [-i idxdir] "Key"
+ * queryHash [-o idxdir] "Key"
+ *
+ * Prints "1\nValue\n" if the key is present, "0\n" if absent.
  *
  * 3 small preads: header, the bucket's [start,end) offsets in hash.idx, then that
  * byte range of hash.dat, which is scanned line by line for an exact key match.
@@ -23,13 +25,13 @@ int main(int argc, char **argv)
 {
     const char *dir = ".";
     int c;
-    while ((c = getopt(argc, argv, "i:")) != -1) {
-        if (c == 'i') dir = optarg;
+    while ((c = getopt(argc, argv, "o:")) != -1) {
+        if (c == 'o') dir = optarg;
         else goto usage;
     }
     if (optind != argc - 1) {
 usage:
-        fprintf(stderr, "usage: queryHash [-i idxdir] \"Key\"\n");
+        fprintf(stderr, "usage: queryHash [-o idxdir] \"Key\"\n");
         return 2;
     }
     const char *key = argv[optind];
@@ -64,12 +66,11 @@ usage:
             if (!(nl = memchr(p, '\n', (size_t)(end - p)))) nl = end;
             char *tab = memchr(p, '\t', (size_t)(nl - p));
             if (tab && (size_t)(tab - p) == kl && !memcmp(p, key, kl)) {
-                fwrite(tab + 1, 1, (size_t)(nl - tab - 1), stdout);
-                putchar('\n');
+                printf("1\n%.*s\n", (int)(nl - tab - 1), tab + 1);
                 return fflush(stdout) ? 1 : 0;
             }
         }
     }
-    puts(NOT_FOUND);
+    puts("0");
     return fflush(stdout) ? 1 : 0;
 }

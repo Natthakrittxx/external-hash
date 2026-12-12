@@ -19,18 +19,18 @@ Produces `createHash` and `queryHash`.
 
 ```sh
 createHash [-o idxdir] file1 [file2 ...]   # default idxdir: current dir
-queryHash  [-i idxdir] "Key"               # default idxdir: current dir
+queryHash  [-o idxdir] "Key"               # default idxdir: current dir
 ```
 
 Example:
 
 ```sh
 ./createHash -o /hashdb data1.txt data2.txt
-./queryHash -i /hashdb apple
+./queryHash -o /hashdb apple
 ```
 
 - Duplicate keys: last occurrence wins (files in command-line order, then line order).
-- Value is printed to stdout. Errors go to stderr.
+- Output (stdout): `1\nValue\n` if the key is present, `0\n` if absent. Errors go to stderr.
 
 ## Design
 
@@ -46,7 +46,7 @@ Example:
   2. Pass 2 runs up to 4 worker threads. Each takes the next partition, loads it into its own hash table (8 B per slot) and record arena, removes duplicate keys, and counting-sorts the records by bucket. Workers then append to `hash.dat`/`hash.idx` strictly in partition order, so both files are still written sequentially. Because partitions are a prefix of the bucket id, partition order is bucket order.
   - Peak RSS is about 165 MB at any input size. The arenas share a hard limit of 256 MB (64 MB per worker); only extremely skewed distinct data would reach it.
   - The index is written to `*.tmp` and then `rename`d into place. Only `hash.idx`, `hash.dat` and its own temp dir are touched.
-- **Output:** a present key prints its value. An absent key prints `NA`. Both exit 0. Errors go to stderr with exit code 1 (2 for usage errors). Lines without a TAB are skipped, with a warning on stderr.
+- **Output:** a present key prints `1`, then its value on the next line (`1\nValue\n`). An absent key prints `0\n`. Both exit 0. Errors go to stderr with exit code 1 (2 for usage errors). Lines without a TAB are skipped, with a warning on stderr.
 
 Measured (Apple Silicon, 1.8 GB / 40M records): build 5.0 s at 165 MB peak RSS; query < 10 ms at 1.4 MB RSS.
 
