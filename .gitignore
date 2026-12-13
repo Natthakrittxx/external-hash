@@ -3,3 +3,4 @@ queryHash
 data/
 github-version/
 gendata.py
+gen_file.c
